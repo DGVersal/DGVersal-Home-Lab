@@ -117,7 +117,7 @@ function assessment(){
  const n=a.index,q=a.items[n],answer=a.answers[n];
  return nav+'<h1>'+title+'</h1><p class="sub">Question '+(n+1)+' of '+a.items.length+' · Answers saved in this browser</p><section class="card"><h2>'+esc(q.prompt)+'</h2>'+q.options.map((opt,k)=>'<button class="choice" data-clf="pick:'+k+'" '+(answer?'disabled':'')+'>'+esc(opt)+(answer===opt?' · Your answer':'')+'</button>').join('')+(answer?'<div role="status" class="feedback"><strong>'+(answer===q.correct?'Correct':'Correct answer · '+esc(q.correct))+'</strong><p>'+esc(q.why)+'</p></div>'+button(n===a.items.length-1?'Finish and see score':'Next question','next','primary'):'')+'</section>';
 }
-function renderClf(){app.innerHTML='<p class="meta" style="margin-top:18px"><button data-view="path">Learning path</button> / AWS exam prep</p>'+(state.screen==='reading'?reading():state.screen==='quiz'?assessment():overview())}
+function renderClf(){app.innerHTML='<p class="meta" style="margin-top:18px"><button data-view="path">My Path</button> / AWS exam prep</p>'+(state.screen==='reading'?reading():state.screen==='quiz'?assessment():overview())}
 function handleClf(action){
  const [type,arg]=action.split(':'),i=state.chapter;
  if(type==='overview')state.screen='overview';
