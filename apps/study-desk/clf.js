@@ -89,9 +89,9 @@ function overview(){
  const rows=course.map((chapter,i)=>{
   const score=state.scores[i],attempt=state.attempts[i];
   const detail=score?'Last quiz '+score.last+'/15 · best '+score.best+'/15':attempt?'Quiz in progress':readCount(i)+' / '+chapter.sections.length+' sections studied';
-  return '<div class="row"><div><small>'+label(i)+' · '+detail+'</small><strong>'+esc(chapter.title)+'</strong></div>'+button(score?'Review':readCount(i)||attempt?'Resume':'Study','chapter:'+i)+'</div>';
+  return '<div class="row"><div><small>'+label(i)+' · '+detail+'</small><strong>'+esc(chapter.title)+'</strong></div><div class="actions">'+button(score?'Review':readCount(i)||attempt?'Resume':'Study','chapter:'+i)+quizButton(String(i))+'</div></div>';
  }).join('');
- return '<h1>AWS exam prep</h1><p class="sub">AWS Certified Cloud Practitioner · CLF-C02</p><section class="hero"><div><span class="tag">BOOK LEARNING PATH</span><h2>Cloud Practitioner</h2><p>Study one section, check your understanding, then return when you’re ready.</p></div><div><strong>'+completed+' / 13 quizzes completed</strong><progress value="'+completed+'" max="13" aria-label="Completed quizzes"></progress></div></section><section class="card"><h2>Your study guide</h2><p>Ben Piper and David Clinton, second edition. Page references use the printed numbers in your PDF. Use the introduction and assessment test for orientation. Appendix A explains the book’s own review questions.</p>'+bookReader(25,'Read the introduction and assessment')+rows+'</section><section class="card"><h2>Final practice quiz</h2><p>60 mixed questions. Finish each reading and its quiz, including Appendix B, to unlock the final.</p>'+ (finalReady()?quizButton('final'):'<p class="meta">Locked · '+(13-completed)+' chapter or appendix quizzes remaining</p>')+'</section>'+examResources()+'<section class="card"><h2>Related practice</h2><div class="row"><strong>Understand shared responsibility</strong><button data-action="open-2">Open lesson</button></div></section>';
+ return '<h1>AWS exam prep</h1><p class="sub">AWS Certified Cloud Practitioner · CLF-C02</p><section class="hero"><div><span class="tag">BOOK LEARNING PATH</span><h2>Cloud Practitioner</h2><p>Study one section, check your understanding, then return when you’re ready.</p></div><div><strong>'+completed+' / 13 quizzes completed</strong><progress value="'+completed+'" max="13" aria-label="Completed quizzes"></progress></div></section><section class="card"><h2>Your study guide</h2><p>Ben Piper and David Clinton, second edition. Page references use the printed numbers in your PDF. Use the introduction and assessment test for orientation. Appendix A explains the book’s own review questions.</p>'+bookReader(25,'Read the introduction and assessment')+rows+'</section><section class="card"><h2>Final practice quiz</h2><p>60 mixed questions. Finish each reading and its quiz, including Appendix B, to unlock the final.</p>'+ (finalReady()?quizButton('final'):'<p class="meta">Locked · '+(13-completed)+' quizzes remaining · '+course.filter((_,i)=>!readAll(i)).length+' readings remaining</p>')+'</section>'+examResources()+'<section class="card"><h2>Related practice</h2><div class="row"><strong>Understand shared responsibility</strong><button data-action="open-2">Open lesson</button></div></section>';
 }
 function examResources(){
  return '<details class="card"><summary>Exam objectives and current AWS references</summary><p>Use the official task statements alongside the book. Check these topics when reviewing each domain.</p><ul><li>Cloud concepts · Chapters 1, 4 and 12. Review cloud economics, the six Well-Architected pillars, adoption and migration. AWS CAF groups organizational readiness into business, people, governance, platform, security and operations perspectives. Compare rehosting an existing workload with replatforming it on a managed service.</li><li>Security and compliance · Chapters 4–6. Practice shared responsibility, access management, governance, audit evidence and security resources. Compare Identity Center for workforce access with Cognito for application users.</li><li>Cloud technology and services · Chapters 4 and 6–12, Appendix B. Map deployment methods, infrastructure, compute, database, network, storage, AI, analytics and integration services to workloads. Compare SNS fan-out with SQS buffering and EKS orchestration with Fargate compute.</li><li>Billing, pricing and support · Chapters 2, 3, 6 and 7. Practice purchasing models, cost management and technical resources. Compare a predeployment estimate with actual usage reports and budget alerts.</li></ul><p><a href="'+guideUrl+'">Official exam guide</a> · <a href="https://aws.amazon.com/free/">Current Free Tier</a> · <a href="https://aws.amazon.com/premiumsupport/plans/">Current support plans</a> · <a href="https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html">Current in-scope service list</a></p></details>';
@@ -104,8 +104,12 @@ function quizButton(id){
 function reading(){
  const i=state.chapter,ch=course[i],j=state.positions[i]||0,[page,title,body]=ch.sections[j];
  const marked=state.read[i+'-'+j];
+ const nextReading=marked
+   ? (j<ch.sections.length-1 ? button('Next section','section:'+(j+1)) : button('Back to all chapters','overview'))
+   : button('Mark studied'+(j<ch.sections.length-1?' and continue':''),'mark','primary');
+ const confirmation=readAll(i)?'<p class="feedback" role="status">Reading complete. All sections are marked as studied.</p>':'';
  const list=ch.sections.map(([p,t],n)=>'<button class="choice" '+(n===j?'aria-current="step" ':'')+'data-clf="section:'+n+'">'+(state.read[i+'-'+n]?'✓ ':'')+esc(t)+' · p. '+p+'</button>').join('');
- return button('All chapters','overview')+'<h1>'+esc(ch.title)+'</h1><p class="sub">'+label(i)+' · '+readCount(i)+' of '+ch.sections.length+' sections studied</p><section class="card"><small>SECTION '+(j+1)+' / '+ch.sections.length+' · BOOK PAGE '+page+'</small><h2>'+esc(title)+'</h2><p class="study-text">'+esc(body)+'</p>'+bookReader(Number(page)+38,'Read the guide · page '+page)+'<div class="actions">'+(j?button('Previous section','section:'+(j-1)):'')+button(marked?(j<ch.sections.length-1?'Next section':'Reading complete'):'Mark studied'+(j<ch.sections.length-1?' and continue':''),'mark','primary')+'</div></section><details class="card"><summary>Section list</summary>'+list+'</details><section class="card"><h2>'+label(i)+' quiz</h2><p>15 questions · One answer per question. Review the explanation before moving on.</p>'+(readAll(i)?quizButton(String(i)):'<p class="meta">Complete the remaining sections to unlock.</p>')+'</section>';
+ return button('All chapters','overview')+'<h1>'+esc(ch.title)+'</h1><p class="sub">'+label(i)+' · '+readCount(i)+' of '+ch.sections.length+' sections studied</p><section class="card"><small>SECTION '+(j+1)+' / '+ch.sections.length+' · BOOK PAGE '+page+'</small><h2>'+esc(title)+'</h2><p class="study-text">'+esc(body)+'</p>'+bookReader(Number(page)+38,'Read the guide · page '+page)+'<div class="actions">'+(j?button('Previous section','section:'+(j-1)):'')+nextReading+confirmation+'</div></section><details class="card"><summary>Section list</summary>'+list+'</details><section class="card"><h2>'+label(i)+' quiz</h2><p>15 questions · One answer per question. Review the explanation before moving on.</p>'+quizButton(String(i))+'</section>';
 }
 function assessment(){
  const id=state.quiz,a=state.attempts[id],title=id==='final'?'Final practice quiz':label(Number(id))+' quiz';
@@ -123,9 +127,15 @@ function handleClf(action){
  if(type==='overview')state.screen='overview';
  if(type==='chapter'){state.chapter=Number(arg);state.screen='reading'}
  if(type==='section')state.positions[i]=Number(arg);
- if(type==='mark'){const j=state.positions[i]||0;state.read[i+'-'+j]=true;state.positions[i]=Math.min(j+1,course[i].sections.length-1)}
+ if(type==='mark'){
+  const j=state.positions[i]||0, sections=course[i].sections;
+  state.read[i+'-'+j]=true;
+  const firstUnread=sections.findIndex((_,n)=>!state.read[i+'-'+n]);
+  if(firstUnread!==-1) state.positions[i]=j+1<sections.length?j+1:firstUnread;
+ }
  if(type==='quiz'||type==='start'){
-  if(!(arg==='final'?finalReady():readAll(Number(arg))))return;
+  if(arg==='final' && !finalReady())return;
+  if(arg!=='final') state.chapter=Number(arg);
   if(type==='start')state.attempts[arg]={items:makeQuiz(arg),answers:[],index:0,finished:false};
   state.quiz=arg;state.screen='quiz';
  }
