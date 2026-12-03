@@ -107,6 +107,20 @@ function statusSelect(id,title){
  const options=statusNames.map(name=>`<option${lessonStatus(id)===name?' selected':''}>${name}</option>`).join('');
  return `<label class="lesson-status-field">Lesson status <select data-state="${esc(lessonStatus(id))}" data-status="${esc(id)}" aria-label="Status for ${esc(title)}">${options}</select></label>`;
 }
+function lessonTypeIcon(track){
+ let drawing;
+ switch(track.trim().toLowerCase()){
+   case 'aws':
+     drawing='<path d="M6.5 15a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 17.3 7a4 4 0 0 1 .2 8Z"/><path d="M12 15v4M7 19h10"/>';
+     break;
+   case 'powershell':
+     drawing='<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M3 8h18M6.5 11l3 2.5-3 2.5M13 16h4"/>';
+     break;
+   default:
+     drawing='<path d="M5 3h12a2 2 0 0 1 2 2v15H6a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2ZM4 17h15M8 7h7M8 10h5"/>';
+ }
+ return `<svg class="lesson-type-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg>`;
+}
 function groupedLessons(){
  const groups=new Map();
  function add(track,title,id,button){
@@ -121,7 +135,7 @@ function groupedLessons(){
    add(item.track,item.title,item.id,btn('Open lesson','custom-'+item.id));
  }
  return Array.from(groups,([track,rows])=>
-   `<section class="lesson-group"><h3>${esc(track)}</h3>${rows.join('')}</section>`
+   `<section class="lesson-group"><h3>${lessonTypeIcon(track)}<span>${esc(track)}</span></h3>${rows.join('')}</section>`
  ).join('');
 }
 function lessonForm(){
