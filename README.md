@@ -1,11 +1,17 @@
 # Study Desk
 
-Study Desk is my career development and study app. I build on my experience in end-user support and explore infrastructure, cloud, and automation through hands-on projects.
+**Author: Datrion Griffin (DG)**
 
-## Tech journal
+Study Desk is a personal learning workspace for building the skills to move from IT support into engineering. It brings certification study, practical troubleshooting, and a learning journal together so you can work through one topic at a time and pick up where you left off.
 
-[Finding Outlook data files with PowerShell](tech-journal.md) — November 27, 2026. I explored how to search a Windows user’s local AppData folder for Outlook `.ost` files and sort the results by size. A hands-on Windows scan is the next step.
+- **Home** shows your current lesson, AWS exam prep progress, and recent journal activity.
+- **My Path** keeps your career goal alongside lessons grouped by technology. Practice PowerShell by investigating low disk space and finding Outlook data files, or follow the AWS Certified Cloud Practitioner (CLF-C02) guide section by section. Check your understanding with 15-question chapter quizzes and a 60-question final practice quiz.
+- **Study Journal** gives you a place to record what you tried, what you learned, and what you want to revisit. You can export your notes as Markdown for your portfolio.
 
-## Run the app
+Progress and journal entries are saved in the browser you use to study.
 
-[Study Desk source](apps/study-desk/) includes the home lab lessons, Study Journal, and AWS Cloud Practitioner course. Open `apps/study-desk/index.html` in a browser to use the app. Reading and quiz progress is stored in that browser. To enable the book links in a local copy, place your own copy of the second-edition CLF-C02 study guide at `apps/study-desk/reading/clf-c02.pdf`.
+[Open Study Desk](https://dgversal-study-desk.singingoasis32.chatgpt.site) · [Explore the project timeline](https://github.com/DGVersal/Study-Desk/wiki/Study-Desk) · [Read DG’s PowerShell journal](tech-journal.md)
+
+## Run locally
+
+Open [the app](apps/study-desk/index.html) in a browser. To use the study guide in the local reader, place your own copy of the second-edition CLF-C02 guide at `apps/study-desk/reading/clf-c02.pdf` and serve the app over local HTTP.
