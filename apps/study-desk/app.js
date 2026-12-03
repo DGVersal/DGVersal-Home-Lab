@@ -12,9 +12,28 @@ const units = [
 ];
 const app=document.querySelector('#app'), statusBox=document.querySelector('#status');
 const key='dgversal-study-v1';
-let s={unit:0,positions:{},passed:{},entries:[],draft:'',customLessons:[],lessonStatus:{}};
+let s={unit:0,positions:{},passed:{},entries:[],draft:'',customLessons:[],lessonStatus:{},openingPage:'desk',pdfZoom:100};
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved && Array.isArray(saved.entries)) Object.assign(s,saved)}catch{}
-let view=({'#aws':'clf','#learning-path':'path'})[window.location?.hash]||'desk',feedback='';
+let view=({'#aws':'clf','#learning-path':'path'})[window.location?.hash]||s.openingPage,feedback='';
+const optionsPanel=document.querySelector('.account-options');
+const openingPage=document.querySelector('#opening-page');
+const pdfZoom=document.querySelector('#pdf-zoom');
+openingPage.value=s.openingPage;
+pdfZoom.value=s.pdfZoom+'%';
+openingPage.onchange=()=>{s.openingPage=openingPage.value;save()};
+pdfZoom.onchange=()=>{s.pdfZoom=parseInt(pdfZoom.value,10);save()};
+optionsPanel.addEventListener('toggle',()=>{
+ if(optionsPanel.open) document.querySelector('#options-export').disabled=!s.entries.length;
+});
+document.addEventListener('click',event=>{
+ if(!optionsPanel.contains(event.target)) optionsPanel.open=false;
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape' && optionsPanel.open){
+   optionsPanel.open=false;
+   optionsPanel.querySelector('summary').focus();
+ }
+});
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{statusBox.textContent='Browser storage is unavailable. Export your journal before closing.'}}
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(label,action,cls='')=>'<button class="'+cls+'" data-action="'+action+'">'+label+'</button>';

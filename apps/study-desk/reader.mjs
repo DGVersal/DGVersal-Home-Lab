@@ -71,7 +71,8 @@ try {
   const lib = await import('./vendor/pdfjs/pdf.min.mjs');
   lib.GlobalWorkerOptions.workerSrc = './vendor/pdfjs/pdf.worker.min.mjs';
   pdf = await lib.getDocument({url:'reading/clf-c02.pdf',standardFontDataUrl:'./vendor/pdfjs/standard_fonts/',isEvalSupported:false}).promise;
-  setZoom(100);
+  const preferredZoom = Number(params.get('zoom'));
+  setZoom([50,75,100,125,150,175,200].includes(preferredZoom) ? preferredZoom : 100);
   function changeZoom(delta) {
     setZoom(zoomPercent + delta);
     if (!textView) show(pageNumber, false);

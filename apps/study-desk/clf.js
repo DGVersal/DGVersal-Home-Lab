@@ -53,19 +53,56 @@ const appendixFinal=[
  [8,'A company must replicate ongoing database changes during a migration. Which service fits?','AWS DMS'],
  [10,'A workflow needs branching and retries across multiple tasks. Which service coordinates the states?','AWS Step Functions']
 ];
-function question(prompt,correct,why,candidates,topic){
- const alternatives=shuffle([...new Set(candidates)].filter(x=>x!==correct)).slice(0,3);
- return {prompt,correct,why,topic,options:shuffle([correct,...alternatives])};
+// Related answer choices make later questions require finer distinctions.
+const comparisonGroups = [
+ [[0,1,2,3],[7,8,9,6],[10,11,12,4]],
+ [[0,1,4,5,6],[2,3,5,6],[7,8],[9,10,11],[13,14]],
+ [[2,3,4,5],[6,7],[8,9],[10,11,12,13,14]],
+ [[0,1,5,9],[2,3,4],[6,7,9,10],[8,9,10],[11,12,13]],
+ [[0,2,3,4,5],[1,4,5],[6,7],[8,12],[9,10,11],[13,14]],
+ [[1,2],[3,4,0],[5,6,7,8],[7,9,10],[11,12,13,14]],
+ [[1,2,11],[3,4],[5,6,7,8],[9,10,12,13,14]],
+ [[0,1,5],[2,3,4,7],[5,6,7],[8,9,10,12],[11,12,14]],
+ [[0,1,5],[2,3,4],[6,7],[8,9],[10,11,12,13,14]],
+ [[0,1,2],[3,6,7,8],[4,5,10,11,12],[9,13,14]],
+ [[0,1,2,3],[4,5,6,7,8],[9,10,11,12],[13,14]],
+ [[0,1,2,3,4,5],[6,4],[7,8,9],[10,11,12,13,14]],
+ [[1,9,21,25],[2,26,27],[3,15,16],[4,5,11],[6,15],[7,8],[10,13,14],[17,22,28],[18,19,21],[0,20,23],[12,24]]
+];
+function quizTargets(id, previous){
+ if(id==='final'){
+   return clfChapters.flatMap((chapter,i)=>chapter.final.map(([original,answer],j)=>{
+     const extra=j===4 && appendixFinal.find(row=>row[0]===i);
+     return {chapter:extra?12:i,answer:extra?extra[2]:answer,prompts:[extra?extra[1]:original,finalScenarios[i][j]]};
+   }));
+ }
+ const i=Number(id), cards=i===12?serviceCards:course[i].cards;
+ // Keep the same 15 appendix objectives across retakes, including older saved quizzes.
+ const answers=i===12 && previous ? previous.items.map(item=>item.correct) : shuffle(cards.map(card=>card[0])).slice(0,15);
+ return answers.map(answer=>({chapter:i,answer,prompts:quizScenarios[i][answer]}));
 }
-function makeQuiz(id){
- if(id==='final')return shuffle(clfChapters.flatMap((ch,i)=>ch.final.map(([prompt,correct],j)=>{
-   const extra=j===4 && appendixFinal.find(row=>row[0]===i);
-   const cards=extra?serviceCards:ch.cards;
-   if(extra){prompt=extra[1];correct=extra[2]}
-   return question(prompt,correct,cards.find(c=>c[0]===correct)[2],cards.map(c=>c[0]),extra?'Appendix B':ch.title);
- })));
- const chapter=Number(id),cards=chapter===12?serviceCards:course[chapter].cards;
- return shuffle(cards).slice(0,15).map(([name,prompt,why])=>question(prompt+' Which term best fits?',name,why,cards.map(c=>c[0]),course[chapter].title));
+function newAttempt(id){
+ const previous=state.attempts[id];
+ // Older finals used today's version A prompts. Resume them intact and start retakes on B.
+ const version=previous ? 1-(previous.version ?? 0) : 0;
+ const ranked=shuffle(quizTargets(id,previous)).map(target=>{
+   const cards=target.chapter===12?serviceCards:course[target.chapter].cards;
+   const index=cards.findIndex(card=>card[0]===target.answer);
+   const related=new Set(comparisonGroups[target.chapter].filter(group=>group.includes(index)).flat());
+   related.delete(index);
+   return {target,cards,index,related};
+ }).sort((a,b)=>a.related.size-b.related.size);
+ const items=ranked.map(({target,cards,index,related},n)=>{
+   const others=cards.filter((_,i)=>i!==index).map(card=>card[0]);
+   const near=shuffle([...related].map(i=>cards[i][0]));
+   // Move from broad recognition to choosing among several plausible alternatives.
+   const tier=Math.floor(3*n/ranked.length);
+   const preferred=near.slice(0,[0,1,3][tier]);
+   const rest=shuffle(others.filter(name=>!preferred.includes(name)));
+   const options=shuffle([target.answer,...preferred,...rest.slice(0,3-preferred.length)]);
+   return {prompt:target.prompts[version],correct:target.answer,why:cards[index][2],topic:course[target.chapter].title,options};
+ });
+ return {version,items,answers:[],index:0,finished:false};
 }
 const readCount=i=>course[i].sections.filter((_,j)=>state.read[i+'-'+j]).length;
 const readAll=i=>readCount(i)===course[i].sections.length;
@@ -87,7 +124,7 @@ document.addEventListener('toggle',event=>{
    if(!panel.querySelector('p')) panel.append(hint);
    return;
  }
- frame.src='reader.html?'+new URLSearchParams({chapter:panel.dataset.chapter,page});
+ frame.src='reader.html?'+new URLSearchParams({chapter:panel.dataset.chapter,page,zoom:s.pdfZoom});
  panel.append(frame);
 },true);
 function overview(){
@@ -119,13 +156,14 @@ function reading(){
 }
 function assessment(){
  const id=state.quiz,a=state.attempts[id],title=id==='final'?'Final practice quiz':label(Number(id))+' quiz';
+ const versionLabel=Number.isInteger(a.version)?' · Version '+['A','B'][a.version]:'';
  const nav=button(id==='final'?'Course outline':'Back to reading',id==='final'?'overview':'chapter:'+id);
  if(a.finished){
  const score=state.scores[id],missed=a.items.filter((q,n)=>q.correct!==a.answers[n]);
- return nav+'<h1>'+title+'</h1><section class="card"><h2>'+score.last+' / '+a.items.length+' correct</h2><p>Best score · '+score.best+' / '+a.items.length+'</p>'+button('Course outline','overview','primary')+' '+button('Retake quiz','start:'+id)+'</section><section class="card"><h2>Review missed questions</h2>'+(missed.length?missed.map(q=>'<article class="entry"><small>'+esc(q.topic)+'</small><strong>'+esc(q.prompt)+'</strong><p>Your answer: '+esc(a.answers[a.items.indexOf(q)])+'</p><p>Correct answer: '+esc(q.correct)+'. '+esc(q.why)+'</p></article>').join(''):'<p>You answered every question correctly.</p>')+'</section>';
+ return nav+'<h1>'+title+versionLabel+'</h1><section class="card"><h2>'+score.last+' / '+a.items.length+' correct</h2><p>Best score · '+score.best+' / '+a.items.length+'</p>'+button('Course outline','overview','primary')+' '+button('Retake quiz','start:'+id)+'<p class="meta">Retakes alternate between two question sets covering the same answers.</p></section><section class="card"><h2>Review missed questions</h2>'+(missed.length?missed.map(q=>'<article class="entry"><small>'+esc(q.topic)+'</small><strong>'+esc(q.prompt)+'</strong><p>Your answer: '+esc(a.answers[a.items.indexOf(q)])+'</p><p>Correct answer: '+esc(q.correct)+'. '+esc(q.why)+'</p></article>').join(''):'<p>You answered every question correctly.</p>')+'</section>';
  }
  const n=a.index,q=a.items[n],answer=a.answers[n];
- return nav+'<h1>'+title+'</h1><p class="sub">Question '+(n+1)+' of '+a.items.length+' · Answers saved in this browser</p><section class="card"><h2>'+esc(q.prompt)+'</h2>'+q.options.map((opt,k)=>'<button class="choice" data-clf="pick:'+k+'" '+(answer?'disabled':'')+'>'+esc(opt)+(answer===opt?' · Your answer':'')+'</button>').join('')+(answer?'<div role="status" class="feedback"><strong>'+(answer===q.correct?'Correct':'Correct answer · '+esc(q.correct))+'</strong><p>'+esc(q.why)+'</p></div>'+button(n===a.items.length-1?'Finish and see score':'Next question','next','primary'):'')+'</section>';
+ return nav+'<h1>'+title+versionLabel+'</h1><p class="sub">Question '+(n+1)+' of '+a.items.length+' · Answers saved in this browser</p><section class="card"><h2>'+esc(q.prompt)+'</h2>'+q.options.map((opt,k)=>'<button class="choice" data-clf="pick:'+k+'" '+(answer?'disabled':'')+'>'+esc(opt)+(answer===opt?' · Your answer':'')+'</button>').join('')+(answer?'<div role="status" class="feedback"><strong>'+(answer===q.correct?'Correct':'Correct answer · '+esc(q.correct))+'</strong><p>'+esc(q.why)+'</p></div>'+button(n===a.items.length-1?'Finish and see score':'Next question','next','primary'):'')+'</section>';
 }
 function renderClf(){app.innerHTML='<p class="meta" style="margin-top:18px"><button data-view="path">My Path</button> / AWS exam prep</p>'+statusSelect('aws','AWS Exam Prep')+(state.screen==='reading'?reading():state.screen==='quiz'?assessment():overview())}
 function handleClf(action){
@@ -142,7 +180,7 @@ function handleClf(action){
  if(type==='quiz'||type==='start'){
   if(arg==='final' && !finalReady())return;
   if(arg!=='final') state.chapter=Number(arg);
-  if(type==='start')state.attempts[arg]={items:makeQuiz(arg),answers:[],index:0,finished:false};
+  if(type==='start')state.attempts[arg]=newAttempt(arg);
   state.quiz=arg;state.screen='quiz';
  }
  if(type==='pick'||type==='next'){
