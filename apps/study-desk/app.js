@@ -42,15 +42,19 @@ function lessonStatus(id){
 function startLesson(id){
  if(lessonStatus(id)==='Not started yet') s.lessonStatus[id]='In progress';
 }
+function statusBadge(id){
+ const status=lessonStatus(id);
+ return `<span class="lesson-status" data-state="${esc(status)}">${esc(status)}</span>`;
+}
 function statusSelect(id,title){
  const options=statusNames.map(name=>`<option${lessonStatus(id)===name?' selected':''}>${name}</option>`).join('');
- return `<select data-status="${esc(id)}" aria-label="Status for ${esc(title)}">${options}</select>`;
+ return `<label class="lesson-status-field">Lesson status <select data-state="${esc(lessonStatus(id))}" data-status="${esc(id)}" aria-label="Status for ${esc(title)}">${options}</select></label>`;
 }
 function groupedLessons(){
  const groups=new Map();
  function add(track,title,id,button){
    if(!groups.has(track)) groups.set(track,[]);
-   groups.get(track).push(`<div class="row lesson-row"><strong>${esc(title)}</strong>${statusSelect(id,title)}${button}</div>`);
+   groups.get(track).push(`<div class="row lesson-row"><strong>${esc(title)}</strong>${statusBadge(id)}${button}</div>`);
  }
  for(const [index,lesson] of standaloneLessons()){
    add(lesson.track,lesson.title,'unit-'+index,btn('Open lesson','open-'+index));
@@ -104,10 +108,10 @@ function render(){
  if(view==='clf') return renderClf();
  if(view==='desk')app.innerHTML=dashboard(i,j);
  if(view==='path')app.innerHTML='<h1>My Path</h1><p class="sub">Build on Windows support experience, then apply it to infrastructure and cloud.</p><section class="card"><h2>My Lessons</h2>'+lessonForm()+groupedLessons()+'</section><section class="card"><h2>Goals</h2><p>My goal is to move beyond IT support, grow my technical skills, and build a career in engineering.</p></section>';
- if(view==='lesson')app.innerHTML=(i===2?'<button data-view="clf">Back to AWS exam prep</button>':'<button data-view="path">Back to My Path</button>')+'<h1>'+u.title+'</h1><p class="sub">'+u.track+' · Section '+(j+1)+' of '+u.steps.length+'</p><section class="card"><h2>'+step[0]+'</h2><pre>'+esc(step[1])+'</pre><p>'+step[2]+'</p><h3>'+step[3]+'</h3>'+step[4].map((a,k)=>btn(a,'answer-'+k,'choice')).join('')+'<div aria-live="polite" class="feedback">'+(feedback||(done?'Check completed. '+step[6]:''))+'</div><div class="actions">'+(j?btn('Previous section','back'):'')+(done?btn(j===u.steps.length-1?'Reflect in journal':'Next section','next','primary'):'')+(i===2?'<button data-view="clf">Pause lesson</button>':'<button data-view="path">Pause lesson</button>')+'</div></section><section class="card"><h3>Study with AI</h3><p>Copy a prompt with this section and your progress to discuss it with your AI study partner.</p>'+btn('Copy study prompt','mentor')+'<div id="prompt"></div></section>';
+ if(view==='lesson')app.innerHTML=(i===2?'<button data-view="clf">Back to AWS exam prep</button>':'<button data-view="path">Back to My Path</button>')+'<h1>'+u.title+'</h1><p class="sub">'+u.track+' · Section '+(j+1)+' of '+u.steps.length+'</p>'+statusSelect(u.course?'aws':'unit-'+i,u.course?'AWS Exam Prep':u.title)+'<section class="card"><h2>'+step[0]+'</h2><pre>'+esc(step[1])+'</pre><p>'+step[2]+'</p><h3>'+step[3]+'</h3>'+step[4].map((a,k)=>btn(a,'answer-'+k,'choice')).join('')+'<div aria-live="polite" class="feedback">'+(feedback||(done?'Check completed. '+step[6]:''))+'</div><div class="actions">'+(j?btn('Previous section','back'):'')+(done?btn(j===u.steps.length-1?'Reflect in journal':'Next section','next','primary'):'')+(i===2?'<button data-view="clf">Pause lesson</button>':'<button data-view="path">Pause lesson</button>')+'</div></section><section class="card"><h3>Study with AI</h3><p>Copy a prompt with this section and your progress to discuss it with your AI study partner.</p>'+btn('Copy study prompt','mentor')+'<div id="prompt"></div></section>';
  if(view==='custom'){
    const item=currentCustom();
-   app.innerHTML=`<button data-view="path">Back to My Path</button><p class="tag">${esc(item.track)}</p><h1>${esc(item.title)}</h1><section class="card"><label>Lesson status ${statusSelect(item.id,item.title)}</label>${item.notes?`<p class="lesson-notes">${esc(item.notes)}</p>`:''}<button data-view="journal">Reflect in journal</button></section>`;
+   app.innerHTML=`<button data-view="path">Back to My Path</button><p class="tag">${esc(item.track)}</p><h1>${esc(item.title)}</h1><section class="card">${statusSelect(item.id,item.title)}${item.notes?`<p class="lesson-notes">${esc(item.notes)}</p>`:''}<button data-view="journal">Reflect in journal</button></section>`;
  }
  if(view==='journal')app.innerHTML='<h1>Study Journal</h1><p class="sub">Record what you observed, what you tried, and what you want to check next.</p><section class="card"><label for="note"><strong>New entry</strong></label><p class="meta">Current lesson · '+esc(currentCustom()?.title ?? u.title)+'</p><textarea id="note" placeholder="What clicked for you in this lesson?">'+esc(s.draft)+'</textarea><div class="actions">'+btn('Save entry','save-note','primary')+'</div></section><section class="card"><div class="row"><h2>Journal entries</h2>'+(s.entries.length?btn('Export Markdown','export'):'')+'</div>'+(s.entries.length?s.entries.slice().reverse().map(e=>'<article class="entry"><small>'+esc(e.date)+' · '+esc(e.lesson)+'</small>'+esc(e.text)+'</article>').join(''):'<p>Your saved reflections will appear here.</p>')+'</section>';
 }
@@ -125,13 +129,14 @@ document.addEventListener('submit',e=>{
  const id=crypto.randomUUID();
  s.customLessons.push({id,title,track,notes:form.elements.notes.value.trim()});
  save();render();
- app.querySelector(`[data-status="${id}"]`).focus();
+ app.querySelector(`[data-action="custom-${id}"]`).focus();
  statusBox.textContent='Lesson added.';
 });
 document.addEventListener('change',e=>{
  const id=e.target.dataset.status;
  if(!id || !statusNames.includes(e.target.value)) return;
  s.lessonStatus[id]=e.target.value;
+ e.target.dataset.state=e.target.value;
  save();
  statusBox.textContent='Lesson status saved.';
 });
