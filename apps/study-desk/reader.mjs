@@ -3,6 +3,23 @@ const input = el('page');
 const message = el('message');
 const canvas = document.querySelector('canvas');
 let pdf, pageNumber = 1, textView = false, revision = 0, task;
+// Printed page 1 is PDF page 39 in the second-edition CLF-C02 guide.
+const printedPageOffset = 38;
+const chapterStarts = [1, 13, 29, 45, 65, 81, 119, 137, 159, 183, 199, 221, 245];
+const params = new URLSearchParams(location.search);
+function readingRange(chapter) {
+  if (chapter === 'intro') return {first:25, last:38, offset:0, title:'Introduction'};
+  const i = Number(chapter);
+  if (chapter === null || String(i) !== chapter || !Number.isInteger(i) || i < 0 || i > 12) return null;
+  const appendix = i === 12;
+  return {
+    first: printedPageOffset + (appendix ? 265 : chapterStarts[i]),
+    last: printedPageOffset + (appendix ? 272 : chapterStarts[i + 1] - 1),
+    offset: printedPageOffset,
+    title: appendix ? 'Appendix B' : 'Chapter ' + (i + 1)
+  };
+}
+const range = readingRange(params.get('chapter'));
 let zoomPercent = 100;
 function setZoom(percent) {
   zoomPercent = Math.max(50, Math.min(200, percent));
@@ -14,11 +31,10 @@ function setZoom(percent) {
 async function show(number, resetPosition = true) {
   const current = ++revision;
   task?.cancel();
-  pageNumber = Math.min(pdf.numPages, Math.max(1, Math.trunc(Number(number)) || 1));
-  input.value = pageNumber;
-  el('total').textContent = 'of ' + pdf.numPages;
-  el('prev').disabled = pageNumber === 1;
-  el('next').disabled = pageNumber === pdf.numPages;
+  pageNumber = Math.min(range.last, Math.max(range.first, Math.trunc(Number(number)) || range.first));
+  input.value = pageNumber - range.offset;
+  el('prev').disabled = pageNumber === range.first;
+  el('next').disabled = pageNumber === range.last;
   message.textContent = 'Loading page…';
   try {
     const page = await pdf.getPage(pageNumber);
@@ -48,13 +64,10 @@ async function show(number, resetPosition = true) {
   }
 }
 function fallback() {
-  message.textContent = 'The page could not be rendered. ';
-  const link = document.createElement('a');
-  link.href = 'reading/clf-c02.pdf#page=' + pageNumber;
-  link.textContent = 'Use the browser PDF viewer';
-  message.append(link);
+  message.textContent = 'Unable to display this reading. Close the reader and reopen it from the study section.';
 }
 try {
+  if (!range) throw new Error('Unknown reading');
   const lib = await import('./vendor/pdfjs/pdf.min.mjs');
   lib.GlobalWorkerOptions.workerSrc = './vendor/pdfjs/pdf.worker.min.mjs';
   pdf = await lib.getDocument({url:'reading/clf-c02.pdf',standardFontDataUrl:'./vendor/pdfjs/standard_fonts/',isEvalSupported:false}).promise;
@@ -65,15 +78,18 @@ try {
   }
   el('zoom-out').onclick = () => changeZoom(-25);
   el('zoom-in').onclick = () => changeZoom(25);
-  input.max = pdf.numPages;
+  if (range.last > pdf.numPages) throw new Error('Guide does not contain this reading');
+  input.min = range.first - range.offset;
+  input.max = range.last - range.offset;
+  el('total').textContent = range.title + ' · pages ' + input.min + '–' + input.max;
   input.disabled = el('mode').disabled = false;
   el('prev').onclick = () => show(pageNumber - 1);
   el('next').onclick = () => show(pageNumber + 1);
-  input.onchange = () => show(input.value);
+  input.onchange = () => show(input.valueAsNumber + range.offset);
   el('mode').onclick = () => {
     textView = !textView;
     el('mode').textContent = textView ? 'Page view' : 'Text view';
     show(pageNumber);
   };
-  await show(new URLSearchParams(location.search).get('page'));
+  await show(params.get('page'));
 } catch { fallback(); }
