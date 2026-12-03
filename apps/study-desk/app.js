@@ -30,6 +30,9 @@ function groupedLessons(){
    const action=count===lesson.steps.length?'Review':count?'Resume':'Study';
    groups.get(lesson.track).push(`<div class="row"><strong>${esc(lesson.title)}</strong>${btn(action,'open-'+index)}</div>`);
  }
+ const awsRows=groups.get('AWS') || [];
+ awsRows.push('<div class="row"><div><strong>AWS Exam Prep</strong><small>Cloud Practitioner · CLF-C02</small></div><button data-view="clf">Open course</button></div>');
+ groups.set('AWS',awsRows);
  return Array.from(groups,([type,rows])=>
    `<section class="lesson-group"><h3>${esc(type)}</h3>${rows.join('')}</section>`
  ).join('');
@@ -65,7 +68,7 @@ function render(){
  });
  if(view==='clf') return renderClf();
  if(view==='desk')app.innerHTML=dashboard(i,j);
- if(view==='path')app.innerHTML='<h1>My Path</h1><p class="sub">Build on Windows support experience, then apply it to infrastructure and cloud.</p><section class="card"><h2>My Lessons</h2>'+groupedLessons()+'</section><section class="card"><h2>AWS exam prep</h2><p>Cloud Practitioner · CLF-C02</p><p>Study guide, chapter quizzes, additional services and final practice quiz.</p><button data-view="clf">Open course</button>'+'</section><section class="card"><h2>Goals</h2><p>My goal is to move beyond IT support, grow my technical skills, and build a career in engineering.</p></section>';
+ if(view==='path')app.innerHTML='<h1>My Path</h1><p class="sub">Build on Windows support experience, then apply it to infrastructure and cloud.</p><section class="card"><h2>My Lessons</h2>'+groupedLessons()+'</section><section class="card"><h2>Goals</h2><p>My goal is to move beyond IT support, grow my technical skills, and build a career in engineering.</p></section>';
  if(view==='lesson')app.innerHTML=(i===2?'<button data-view="clf">Back to AWS exam prep</button>':'<button data-view="path">Back to My Path</button>')+'<h1>'+u.title+'</h1><p class="sub">'+u.track+' · Section '+(j+1)+' of '+u.steps.length+'</p><section class="card"><h2>'+step[0]+'</h2><pre>'+esc(step[1])+'</pre><p>'+step[2]+'</p><h3>'+step[3]+'</h3>'+step[4].map((a,k)=>btn(a,'answer-'+k,'choice')).join('')+'<div aria-live="polite" class="feedback">'+(feedback||(done?'Check completed. '+step[6]:''))+'</div><div class="actions">'+(j?btn('Previous section','back'):'')+(done?btn(j===u.steps.length-1?'Reflect in journal':'Next section','next','primary'):'')+(i===2?'<button data-view="clf">Pause lesson</button>':'<button data-view="path">Pause lesson</button>')+'</div></section><section class="card"><h3>Study with AI</h3><p>Copy a prompt with this section and your progress to discuss it with your AI study partner.</p>'+btn('Copy study prompt','mentor')+'<div id="prompt"></div></section>';
  if(view==='journal')app.innerHTML='<h1>Study Journal</h1><p class="sub">Record what you observed, what you tried, and what you want to check next.</p><section class="card"><label for="note"><strong>New entry</strong></label><p class="meta">Current lesson · '+u.title+'</p><textarea id="note" placeholder="What clicked for you in this lesson?">'+esc(s.draft)+'</textarea><div class="actions">'+btn('Save entry','save-note','primary')+'</div></section><section class="card"><div class="row"><h2>Journal entries</h2>'+(s.entries.length?btn('Export Markdown','export'):'')+'</div>'+(s.entries.length?s.entries.slice().reverse().map(e=>'<article class="entry"><small>'+esc(e.date)+' · '+esc(e.lesson)+'</small>'+esc(e.text)+'</article>').join(''):'<p>Your saved reflections will appear here.</p>')+'</section>';
 }
