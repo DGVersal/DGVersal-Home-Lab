@@ -15,24 +15,57 @@ const key='dgversal-study-v1';
 let s={unit:0,positions:{},passed:{},entries:[],draft:'',customLessons:[],lessonStatus:{},openingPage:'desk',pdfZoom:100};
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved && Array.isArray(saved.entries)) Object.assign(s,saved)}catch{}
 let view=({'#aws':'clf','#learning-path':'path'})[window.location?.hash]||s.openingPage,feedback='';
-const optionsPanel=document.querySelector('.account-options');
-const openingPage=document.querySelector('#opening-page');
-const pdfZoom=document.querySelector('#pdf-zoom');
-openingPage.value=s.openingPage;
-pdfZoom.value=s.pdfZoom+'%';
-openingPage.onchange=()=>{s.openingPage=openingPage.value;save()};
-pdfZoom.onchange=()=>{s.pdfZoom=parseInt(pdfZoom.value,10);save()};
-optionsPanel.addEventListener('toggle',()=>{
- if(optionsPanel.open) document.querySelector('#options-export').disabled=!s.entries.length;
-});
-document.addEventListener('click',event=>{
- if(!optionsPanel.contains(event.target)) optionsPanel.open=false;
-});
-document.addEventListener('keydown',event=>{
- if(event.key==='Escape' && optionsPanel.open){
-   optionsPanel.open=false;
-   optionsPanel.querySelector('summary').focus();
+const profileButton=document.querySelector('#profile-options');
+const workspaceNav=document.querySelector('#workspace-nav');
+const settingsNav=document.querySelector('#settings-nav');
+const settings={
+ openingPage:{title:'Opening page',choices:[['desk','Home'],['path','My Path'],['journal','Study Journal']]},
+ pdfZoom:{title:'Default PDF zoom',choices:[50,75,100,125,150,175,200].map(value=>[value,value+'%'])}
+};
+let settingsPage='workspace';
+function showSidebar(page){
+ settingsPage=page;
+ const inWorkspace=page==='workspace';
+ document.querySelector('#sidebar-label').textContent=settings[page]?.title.toUpperCase() ?? (inWorkspace?'WORKSPACE':'OPTIONS');
+ workspaceNav.hidden=!inWorkspace;
+ settingsNav.hidden=inWorkspace;
+ profileButton.setAttribute('aria-expanded',String(!inWorkspace));
+ if(inWorkspace) return;
+ settingsNav.replaceChildren();
+ function addRow(title,activate){
+   const row=document.createElement('button');
+   row.textContent=title;
+   row.onclick=activate;
+   settingsNav.append(row);
+   return row;
  }
+ if(page==='options'){
+   for(const [key,setting] of Object.entries(settings)){
+     addRow(setting.title,()=>showSidebar(key));
+   }
+   const exportRow=addRow('Export journal as Markdown',null);
+   exportRow.dataset.action='export';
+   exportRow.disabled=!s.entries.length;
+   addRow('Back to workspace',()=>{showSidebar('workspace');profileButton.focus()});
+ }else{
+   for(const [value,title] of settings[page].choices){
+     const row=addRow(title,()=>{
+       s[page]=value;
+       save();
+       showSidebar(page);
+     });
+     row.setAttribute('aria-pressed',String(s[page]===value));
+     row.classList.toggle('active',s[page]===value);
+   }
+   addRow('Back to options',()=>showSidebar('options'));
+ }
+ (settingsNav.querySelector('.active') ?? settingsNav.firstElementChild).focus();
+}
+profileButton.onclick=()=>showSidebar(settingsPage==='workspace'?'options':'workspace');
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape' || settingsPage==='workspace') return;
+ if(settingsPage==='options'){showSidebar('workspace');profileButton.focus()}
+ else showSidebar('options');
 });
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{statusBox.textContent='Browser storage is unavailable. Export your journal before closing.'}}
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -117,6 +150,8 @@ function dashboard(i,j){
 }
 function go(v){if(v==='clf') startLesson('aws');if(v==='clf'||v==='lesson'){s.focus=v==='clf'?'aws':'lab';save()}if(v==='desk' && location.hash) history.replaceState(null,'',location.pathname+location.search);view=v;feedback='';statusBox.textContent='';render();window.scrollTo(0,0)}
 function render(){
+ const exportRow=settingsNav.querySelector('[data-action="export"]');
+ if(exportRow) exportRow.disabled=!s.entries.length;
  const i=s.unit,u=units[i],j=s.positions[i]||0,step=u.steps[j],done=s.passed[i+'-'+j];
  const parentView = ['clf','lesson','custom'].includes(view) ? 'path' : view;
  document.querySelectorAll('aside nav [data-view]').forEach(b=>{
@@ -161,9 +196,10 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='note'){s.draft=e.target.value;save()}});
 document.addEventListener('click',async e=>{
- const b=e.target.closest('button');if(!b)return;if(b.dataset.view)return go(b.dataset.view);
+ const b=e.target.closest('button');if(!b)return;if(b.dataset.view){showSidebar('workspace');return go(b.dataset.view)}
  if(b.type==='submit' && b.form) return;
  if(b.dataset.clf) return handleClf(b.dataset.clf);
+ if(!b.dataset.action)return;
  const action=b.dataset.action,[verb,n]=action.split('-'),i=s.unit,j=s.positions[i]||0,u=units[i],step=u.steps[j];
  if(verb==='custom'){s.focus=action.slice(7);startLesson(s.focus);save();return go('custom')}
  if(verb==='open'){s.unit=Number(n);startLesson(units[s.unit].course?'aws':'unit-'+n);save();return go('lesson')}

@@ -45,22 +45,13 @@ select[data-status] {appearance:none;background:white url("data:image/svg+xml,%3
 .lesson-status {display:inline-block;padding:.3rem .75rem;border-radius:999px;font-size:.9rem;font-weight:650}
 .lesson-status-field {display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin:.7rem 0;font-weight:600}
 
-.account-options {position:relative;margin-top:auto}
-.account-options summary {list-style:none;cursor:pointer}
-.account-options summary::-webkit-details-marker {display:none}
-.account-options .profile::after {content:'';margin-left:auto;width:7px;height:7px;border:solid #bfcae0;border-width:0 2px 2px 0;transform:rotate(225deg)}
-.account-options[open] .profile::after {transform:rotate(45deg)}
-aside:has(.account-options[open]) {z-index:5}
-.options-panel {position:absolute;bottom:calc(100% + 10px);left:0;width:min(270px,calc(100vw - 36px));display:grid;gap:14px;padding:18px;border-radius:12px;background:white;color:var(--ink);border:1px solid var(--line);box-shadow:0 8px 30px #1723412b;z-index:5}
-.options-panel h2 {font-size:1.15rem}
-.options-panel label {display:grid;gap:4px;font-size:.9rem;font-weight:600}
-.options-panel select {font:inherit;color:inherit;background:white;padding:.5rem;border:1px solid var(--line);border-radius:6px}
-.options-panel button:disabled {opacity:.55}
+aside nav[hidden] {display:none}
+aside .profile {margin-top:auto;border-radius:0;background:transparent;color:white;text-align:left;padding:16px 0 0}
+#settings-nav button:disabled {color:#aab6cc;cursor:default}
+#settings-nav [aria-pressed=true]::after {content:'✓';margin-left:.5em}
 @media(max-width:850px){
- .account-options {margin:0 0 0 auto;order:1}
  aside nav {order:2}
- .account-options .profile {display:flex;margin:0;padding:5px;border:0}
- .account-options .profile small {display:none}
- .options-panel {bottom:auto;top:calc(100% + 8px);left:auto;right:0}
+ aside .profile {display:flex;margin:0 0 0 auto;order:1;padding:5px;border:0}
+ aside .profile small {display:none}
 }
-@media(max-width:600px){aside nav {width:100%}.account-options .profile strong {display:none}}
+@media(max-width:600px){aside nav {width:100%}aside .profile strong {display:none}}
