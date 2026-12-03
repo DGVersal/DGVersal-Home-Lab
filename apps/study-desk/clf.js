@@ -72,8 +72,8 @@ const readAll=i=>readCount(i)===course[i].sections.length;
 const finalReady=()=>course.every((_,i)=>readAll(i)&&state.scores[i]);
 const button=(label,action,cls='')=>'<button class="'+cls+'" data-clf="'+action+'">'+esc(label)+'</button>';
 const label=i=>i===12?'Appendix B':'Chapter '+(i+1);
-function bookReader(page, label){
- return '<details class="book-reader" data-pdf-page="'+page+'"><summary>'+esc(label)+'</summary></details>';
+function bookReader(page, label, chapter = 'intro'){
+ return '<details class="book-reader" data-pdf-page="'+page+'" data-chapter="'+chapter+'"><summary>'+esc(label)+'</summary></details>';
 }
 document.addEventListener('toggle',event=>{
  const panel=event.target;
@@ -81,7 +81,13 @@ document.addEventListener('toggle',event=>{
  const frame=document.createElement('iframe');
  frame.title='AWS Cloud Practitioner study guide';
  const page=panel.dataset.pdfPage;
- frame.src=location.protocol==='file:'?'reading/clf-c02.pdf#page='+page:'reader.html?page='+page;
+ if(location.protocol==='file:'){
+   const hint=document.createElement('p');
+   hint.textContent='Serve Study Desk over local HTTP to open the chapter reader.';
+   if(!panel.querySelector('p')) panel.append(hint);
+   return;
+ }
+ frame.src='reader.html?'+new URLSearchParams({chapter:panel.dataset.chapter,page});
  panel.append(frame);
 },true);
 function overview(){
@@ -109,7 +115,7 @@ function reading(){
    : button('Mark studied'+(j<ch.sections.length-1?' and continue':''),'mark','primary');
  const confirmation=readAll(i)?'<p class="feedback" role="status">Reading complete. All sections are marked as studied.</p>':'';
  const list=ch.sections.map(([p,t],n)=>'<button class="choice" '+(n===j?'aria-current="step" ':'')+'data-clf="section:'+n+'">'+(state.read[i+'-'+n]?'✓ ':'')+esc(t)+' · p. '+p+'</button>').join('');
- return button('All chapters','overview')+'<h1>'+esc(ch.title)+'</h1><p class="sub">'+label(i)+' · '+readCount(i)+' of '+ch.sections.length+' sections studied</p><section class="card"><small>SECTION '+(j+1)+' / '+ch.sections.length+' · BOOK PAGE '+page+'</small><h2>'+esc(title)+'</h2><p class="study-text">'+esc(body)+'</p>'+bookReader(Number(page)+38,'Read the guide · page '+page)+'<div class="actions">'+(j?button('Previous section','section:'+(j-1)):'')+nextReading+confirmation+'</div></section><details class="card"><summary>Section list</summary>'+list+'</details><section class="card"><h2>'+label(i)+' quiz</h2><p>15 questions · One answer per question. Review the explanation before moving on.</p>'+quizButton(String(i))+'</section>';
+ return button('All chapters','overview')+'<h1>'+esc(ch.title)+'</h1><p class="sub">'+label(i)+' · '+readCount(i)+' of '+ch.sections.length+' sections studied</p><section class="card"><small>SECTION '+(j+1)+' / '+ch.sections.length+' · BOOK PAGE '+page+'</small><h2>'+esc(title)+'</h2><p class="study-text">'+esc(body)+'</p>'+bookReader(Number(page)+38,'Read the guide · page '+page,i)+'<div class="actions">'+(j?button('Previous section','section:'+(j-1)):'')+nextReading+confirmation+'</div></section><details class="card"><summary>Section list</summary>'+list+'</details><section class="card"><h2>'+label(i)+' quiz</h2><p>15 questions · One answer per question. Review the explanation before moving on.</p>'+quizButton(String(i))+'</section>';
 }
 function assessment(){
  const id=state.quiz,a=state.attempts[id],title=id==='final'?'Final practice quiz':label(Number(id))+' quiz';
