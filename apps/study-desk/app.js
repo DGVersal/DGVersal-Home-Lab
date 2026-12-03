@@ -39,6 +39,11 @@ function showSidebar(page){
    settingsNav.append(row);
    return row;
  }
+ const backLabel=page==='options'?'Back to workspace':'Back to options';
+ const back=addRow('←',backInOptions);
+ back.className='options-back';
+ back.setAttribute('aria-label',backLabel);
+ back.title=backLabel;
  if(page==='options'){
    for(const [key,setting] of Object.entries(settings)){
      addRow(setting.title,()=>showSidebar(key));
@@ -46,7 +51,6 @@ function showSidebar(page){
    const exportRow=addRow('Export journal as Markdown',null);
    exportRow.dataset.action='export';
    exportRow.disabled=!s.entries.length;
-   addRow('Back to workspace',()=>{showSidebar('workspace');profileButton.focus()});
  }else{
    for(const [value,title] of settings[page].choices){
      const row=addRow(title,()=>{
@@ -57,15 +61,16 @@ function showSidebar(page){
      row.setAttribute('aria-pressed',String(s[page]===value));
      row.classList.toggle('active',s[page]===value);
    }
-   addRow('Back to options',()=>showSidebar('options'));
  }
  (settingsNav.querySelector('.active') ?? settingsNav.firstElementChild).focus();
 }
 profileButton.onclick=()=>showSidebar(settingsPage==='workspace'?'options':'workspace');
-document.addEventListener('keydown',event=>{
- if(event.key!=='Escape' || settingsPage==='workspace') return;
+function backInOptions(){
  if(settingsPage==='options'){showSidebar('workspace');profileButton.focus()}
  else showSidebar('options');
+}
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape' && settingsPage!=='workspace') backInOptions();
 });
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{statusBox.textContent='Browser storage is unavailable. Export your journal before closing.'}}
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
