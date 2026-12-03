@@ -154,20 +154,55 @@ function reading(){
  const list=ch.sections.map(([p,t],n)=>'<button class="choice" '+(n===j?'aria-current="step" ':'')+'data-clf="section:'+n+'">'+(state.read[i+'-'+n]?'✓ ':'')+esc(t)+' · p. '+p+'</button>').join('');
  return button('All chapters','overview')+'<h1>'+esc(ch.title)+'</h1><p class="sub">'+label(i)+' · '+readCount(i)+' of '+ch.sections.length+' sections studied</p><section class="card"><small>SECTION '+(j+1)+' / '+ch.sections.length+' · BOOK PAGE '+page+'</small><h2>'+esc(title)+'</h2><p class="study-text">'+esc(body)+'</p>'+bookReader(Number(page)+38,'Read the guide · page '+page,i)+'<div class="actions">'+(j?button('Previous section','section:'+(j-1)):'')+nextReading+confirmation+'</div></section><details class="card"><summary>Section list</summary>'+list+'</details><section class="card"><h2>'+label(i)+' quiz</h2><p>15 questions · One answer per question. Review the explanation before moving on.</p>'+quizButton(String(i))+'</section>';
 }
+function questionChapter(question){
+ // Earlier final quizzes saved the appendix label instead of its course title.
+ return question.topic==='Appendix B'?12:course.findIndex(ch=>ch.title===question.topic);
+}
+function answerFeedback(q,answer){
+ const concepts=reviewConcepts[questionChapter(q)] ?? {};
+ const right=answer===q.correct, correctCue=concepts[q.correct]?.[1], chosenCue=concepts[answer]?.[1];
+ const distinction=!right && chosenCue
+   ? `<p><strong>Your choice · ${esc(answer)}</strong><br>This choice fits a question about ${esc(chosenCue)}.</p>` : '';
+ const clue=correctCue?` The deciding requirement here is ${esc(correctCue)}.`:'';
+ return `<div class="feedback quiz-${right?'correct':'incorrect'}" role="status"><strong>${right?'Correct':'Incorrect'}</strong>${distinction}<p><strong>${right?'Your answer':'Correct answer'} · ${esc(q.correct)}</strong><br>${esc(q.why)}${clue}</p></div>`;
+}
+function recap(missed){
+ const sections=new Map();
+ for(const q of missed){
+   const chapter=questionChapter(q), section=reviewConcepts[chapter]?.[q.correct]?.[0];
+   if(section===undefined) continue;
+   const key=chapter+':'+section;
+   if(!sections.has(key)) sections.set(key,{chapter,section,terms:new Set(),count:0});
+   const group=sections.get(key);
+   group.terms.add(q.correct);
+   group.count++;
+ }
+ if(!sections.size) return '';
+ const rows=[...sections.values()].sort((a,b)=>b.count-a.count || a.chapter-b.chapter || a.section-b.section).map(group=>{
+   const [page,title]=course[group.chapter].sections[group.section];
+   return `<article class="entry"><small>${label(group.chapter)} · p. ${esc(page)}</small><strong>${esc(title)}</strong><p>Revisit ${[...group.terms].map(esc).join(', ')}.</p>${button('Read section','recap:'+group.chapter+':'+group.section)}</article>`;
+ });
+ return '<section class="card"><h2>What to recap</h2>'+rows.join('')+'</section>';
+}
 function assessment(){
  const id=state.quiz,a=state.attempts[id],title=id==='final'?'Final practice quiz':label(Number(id))+' quiz';
  const versionLabel=Number.isInteger(a.version)?' · Version '+['A','B'][a.version]:'';
  const nav=button(id==='final'?'Course outline':'Back to reading',id==='final'?'overview':'chapter:'+id);
  if(a.finished){
  const score=state.scores[id],missed=a.items.filter((q,n)=>q.correct!==a.answers[n]);
- return nav+'<h1>'+title+versionLabel+'</h1><section class="card"><h2>'+score.last+' / '+a.items.length+' correct</h2><p>Best score · '+score.best+' / '+a.items.length+'</p>'+button('Course outline','overview','primary')+' '+button('Retake quiz','start:'+id)+'<p class="meta">Retakes alternate between two question sets covering the same answers.</p></section><section class="card"><h2>Review missed questions</h2>'+(missed.length?missed.map(q=>'<article class="entry"><small>'+esc(q.topic)+'</small><strong>'+esc(q.prompt)+'</strong><p>Your answer: '+esc(a.answers[a.items.indexOf(q)])+'</p><p>Correct answer: '+esc(q.correct)+'. '+esc(q.why)+'</p></article>').join(''):'<p>You answered every question correctly.</p>')+'</section>';
+ return nav+'<h1>'+title+versionLabel+'</h1><section class="card"><h2>'+score.last+' / '+a.items.length+' correct</h2><p>Best score · '+score.best+' / '+a.items.length+'</p>'+button('Course outline','overview','primary')+' '+button('Retake quiz','start:'+id)+'<p class="meta">Retakes alternate between two question sets covering the same answers.</p></section>'+recap(missed)+'<section class="card"><h2>Review missed questions</h2>'+(missed.length?missed.map(q=>'<article class="entry"><small>'+esc(q.topic)+'</small><strong>'+esc(q.prompt)+'</strong>'+answerFeedback(q,a.answers[a.items.indexOf(q)])+'</article>').join(''):'<p>You answered every question correctly.</p>')+'</section>';
  }
  const n=a.index,q=a.items[n],answer=a.answers[n];
- return nav+'<h1>'+title+versionLabel+'</h1><p class="sub">Question '+(n+1)+' of '+a.items.length+' · Answers saved in this browser</p><section class="card"><h2>'+esc(q.prompt)+'</h2>'+q.options.map((opt,k)=>'<button class="choice" data-clf="pick:'+k+'" '+(answer?'disabled':'')+'>'+esc(opt)+(answer===opt?' · Your answer':'')+'</button>').join('')+(answer?'<div role="status" class="feedback"><strong>'+(answer===q.correct?'Correct':'Correct answer · '+esc(q.correct))+'</strong><p>'+esc(q.why)+'</p></div>'+button(n===a.items.length-1?'Finish and see score':'Next question','next','primary'):'')+'</section>';
+ return nav+'<h1>'+title+versionLabel+'</h1><p class="sub">Question '+(n+1)+' of '+a.items.length+' · Answers saved in this browser</p><section class="card"><h2>'+esc(q.prompt)+'</h2>'+q.options.map((opt,k)=>'<button class="choice" data-clf="pick:'+k+'" '+(answer?'disabled':'')+'>'+esc(opt)+(answer===opt?' · Your answer':'')+'</button>').join('')+(answer?answerFeedback(q,answer)+button(n===a.items.length-1?'Finish and see score':'Next question','next','primary'):'')+'</section>';
 }
 function renderClf(){app.innerHTML='<p class="meta" style="margin-top:18px"><button data-view="path">My Path</button> / AWS exam prep</p>'+statusSelect('aws','AWS Exam Prep')+(state.screen==='reading'?reading():state.screen==='quiz'?assessment():overview())}
 function handleClf(action){
- const [type,arg]=action.split(':'),i=state.chapter;
+ const [type,arg,section]=action.split(':'),i=state.chapter;
+ if(type==='recap'){
+   state.chapter=Number(arg);
+   state.positions[state.chapter]=Number(section);
+   state.screen='reading';
+ }
  if(type==='overview')state.screen='overview';
  if(type==='chapter'){state.chapter=Number(arg);state.screen='reading'}
  if(type==='section')state.positions[i]=Number(arg);
