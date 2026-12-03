@@ -12,7 +12,7 @@ const units = [
 ];
 const app=document.querySelector('#app'), statusBox=document.querySelector('#status');
 const key='dgversal-study-v1';
-let s={unit:0,positions:{},passed:{},entries:[],draft:''};
+let s={unit:0,positions:{},passed:{},entries:[],draft:'',customLessons:[],lessonStatus:{}};
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved && Array.isArray(saved.entries)) Object.assign(s,saved)}catch{}
 let view=({'#aws':'clf','#learning-path':'path'})[window.location?.hash]||'desk',feedback='';
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{statusBox.textContent='Browser storage is unavailable. Export your journal before closing.'}}
@@ -22,20 +22,54 @@ const progress=i=>units[i].steps.filter((_,j)=>s.passed[i+'-'+j]).length;
 function standaloneLessons(){
  return Array.from(units.entries()).filter(([,lesson])=>!lesson.course);
 }
+const statusNames=['Not started yet','In progress','Completed'];
+function currentCustom(){
+ return s.customLessons.find(item=>item.id===s.focus);
+}
+function lessonStatus(id){
+ if(s.lessonStatus[id]) return s.lessonStatus[id];
+ if(id==='aws'){
+   if(state.scores.final) return 'Completed';
+   if(Object.keys(state.read).length || Object.keys(state.attempts).length) return 'In progress';
+ }
+ if(id.startsWith('unit-')){
+   const index=Number(id.slice(5)), count=progress(index);
+   if(count===units[index].steps.length) return 'Completed';
+   if(count || s.positions[index]) return 'In progress';
+ }
+ return 'Not started yet';
+}
+function startLesson(id){
+ if(lessonStatus(id)==='Not started yet') s.lessonStatus[id]='In progress';
+}
+function statusSelect(id,title){
+ const options=statusNames.map(name=>`<option${lessonStatus(id)===name?' selected':''}>${name}</option>`).join('');
+ return `<select data-status="${esc(id)}" aria-label="Status for ${esc(title)}">${options}</select>`;
+}
 function groupedLessons(){
  const groups=new Map();
- for(const [index,lesson] of standaloneLessons()){
-   if(!groups.has(lesson.track)) groups.set(lesson.track,[]);
-   const count=progress(index);
-   const action=count===lesson.steps.length?'Review':count?'Resume':'Study';
-   groups.get(lesson.track).push(`<div class="row"><strong>${esc(lesson.title)}</strong>${btn(action,'open-'+index)}</div>`);
+ function add(track,title,id,button){
+   if(!groups.has(track)) groups.set(track,[]);
+   groups.get(track).push(`<div class="row lesson-row"><strong>${esc(title)}</strong>${statusSelect(id,title)}${button}</div>`);
  }
- const awsRows=groups.get('AWS') || [];
- awsRows.push('<div class="row"><div><strong>AWS Exam Prep</strong><small>Cloud Practitioner · CLF-C02</small></div><button data-view="clf">Open course</button></div>');
- groups.set('AWS',awsRows);
- return Array.from(groups,([type,rows])=>
-   `<section class="lesson-group"><h3>${esc(type)}</h3>${rows.join('')}</section>`
+ for(const [index,lesson] of standaloneLessons()){
+   add(lesson.track,lesson.title,'unit-'+index,btn('Open lesson','open-'+index));
+ }
+ add('AWS','AWS Exam Prep','aws','<button data-view="clf">Open course</button>');
+ for(const item of s.customLessons){
+   add(item.track,item.title,item.id,btn('Open lesson','custom-'+item.id));
+ }
+ return Array.from(groups,([track,rows])=>
+   `<section class="lesson-group"><h3>${esc(track)}</h3>${rows.join('')}</section>`
  ).join('');
+}
+function lessonForm(){
+ return `<details class="lesson-add"><summary>Add lesson</summary>
+ <form id="add-lesson"><label>Lesson title<input name="title" required maxlength="140"></label>
+ <label>Technology or topic<input name="track" required maxlength="80" list="lesson-topics" placeholder="e.g. Virtualization"></label>
+ <datalist id="lesson-topics">${[...new Set(['PowerShell','AWS',...s.customLessons.map(item=>item.track)])].map(track=>`<option value="${esc(track)}"></option>`).join('')}</datalist>
+ <label>Study notes (optional)<textarea name="notes" rows="3"></textarea></label>
+ <button type="submit" class="primary">Save lesson</button></form></details>`;
 }
 function dashboard(i,j){
  const unit=units[i];
@@ -46,21 +80,22 @@ function dashboard(i,j){
  const quizzes=course.filter((_,k)=>state.scores[k]).length;
  const labRows=standaloneLessons().map(([k,u])=>`
    <div class="lab-row"><div><strong>${esc(u.title)}</strong><small>${esc(u.track)} · ${progress(k)}/${u.steps.length} checks</small></div>${btn(progress(k)?'Review':'Study','open-'+k)}</div>`).join('');
+ const custom=currentCustom();
  const awsFocus=s.focus==='aws';
  const quiz=state.attempts[state.quiz];
- const title=awsFocus?(state.screen==='quiz'&&quiz?(state.quiz==='final'?'Final practice quiz':label(Number(state.quiz))+' quiz'):state.screen==='reading'?course[state.chapter].title:'Cloud Practitioner exam prep'):unit.title;
- const detail=awsFocus?(state.screen==='quiz'&&quiz?(quiz.finished?'Quiz results':'Question '+(quiz.index+1)+' of '+quiz.items.length):state.screen==='reading'?course[state.chapter].sections[state.positions[state.chapter]||0][1]:'Course outline'):unit.steps[j][0]+' · Section '+(j+1)+' of '+unit.steps.length;
+ const title=awsFocus?(state.screen==='quiz'&&quiz?(state.quiz==='final'?'Final practice quiz':label(Number(state.quiz))+' quiz'):state.screen==='reading'?course[state.chapter].title:'Cloud Practitioner exam prep'):(custom?.title ?? unit.title);
+ const detail=awsFocus?(state.screen==='quiz'&&quiz?(quiz.finished?'Quiz results':'Question '+(quiz.index+1)+' of '+quiz.items.length):state.screen==='reading'?course[state.chapter].sections[state.positions[state.chapter]||0][1]:'Course outline'):custom?lessonStatus(custom.id):unit.steps[j][0]+' · Section '+(j+1)+' of '+unit.steps.length;
  return `<div class="dashboard"><div class="desk-heading"><div><p class="tag">PERSONAL DASHBOARD</p><h1>Home</h1></div><time>${new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</time></div>
- <section class="focus-card"><div class="focus-copy"><p class="tag">CURRENT STUDY · ${awsFocus?'AWS CLF-C02':esc(unit.track.toUpperCase())}</p><h2>${esc(title)}</h2><p>${esc(detail)}</p>${awsFocus?'<button data-view="clf">Continue course</button>':btn('Open lesson','open-'+i)}</div>
+ <section class="focus-card"><div class="focus-copy"><p class="tag">CURRENT STUDY · ${awsFocus?'AWS CLF-C02':esc((custom?.track ?? unit.track).toUpperCase())}</p><h2>${esc(title)}</h2><p>${esc(detail)}</p>${awsFocus?'<button data-view="clf">Continue course</button>':btn('Open lesson',custom?'custom-'+custom.id:'open-'+i)}</div>
  <div class="cover-art" aria-hidden="true"><div class="sheet sheet-back"></div><div class="sheet sheet-mid"></div><div class="sheet sheet-top"><i></i><b>DG</b><span></span></div></div></section>
  <div class="widgets"><section class="widget exam"><p class="tag">CERTIFICATION</p><h2>AWS Exam Prep</h2><p class="sub">Cloud Practitioner · CLF-C02</p><div class="exam-metric"><strong>${studied}</strong><span>/ ${sections} sections studied</span></div><progress aria-label="AWS reading progress" max="${sections}" value="${studied}"></progress><p class="meta">${quizzes} of ${course.length} chapter and appendix quizzes complete</p><button data-view="clf">Open course</button></section>
  <section class="widget labs"><p class="tag">PRACTICAL SKILLS</p><h2>Additional Studies</h2>${labRows}<button data-view="path">View My Path</button></section>
  <section class="widget notes"><div><p class="tag">STUDY JOURNAL · ${entries} ${entries===1?'ENTRY':'ENTRIES'}</p><h2>${recent?'Latest reflection':'Your field notes'}</h2><p class="excerpt">${recent?esc(recent.text):'Record what you tried, what worked, and what you want to investigate next.'}</p>${recent?'<small>'+esc(recent.lesson)+' · '+esc(recent.date)+'</small>':''}</div><button data-view="journal">${recent?'Open journal':'Write first entry'}</button></section></div></div>`;
 }
-function go(v){if(v==='clf'||v==='lesson'){s.focus=v==='clf'?'aws':'lab';save()}if(v==='desk' && location.hash) history.replaceState(null,'',location.pathname+location.search);view=v;feedback='';statusBox.textContent='';render();window.scrollTo(0,0)}
+function go(v){if(v==='clf') startLesson('aws');if(v==='clf'||v==='lesson'){s.focus=v==='clf'?'aws':'lab';save()}if(v==='desk' && location.hash) history.replaceState(null,'',location.pathname+location.search);view=v;feedback='';statusBox.textContent='';render();window.scrollTo(0,0)}
 function render(){
  const i=s.unit,u=units[i],j=s.positions[i]||0,step=u.steps[j],done=s.passed[i+'-'+j];
- const parentView = ['clf','lesson'].includes(view) ? 'path' : view;
+ const parentView = ['clf','lesson','custom'].includes(view) ? 'path' : view;
  document.querySelectorAll('aside nav [data-view]').forEach(b=>{
    b.classList.toggle('active', b.dataset.view===parentView);
    if(b.dataset.view===parentView) b.setAttribute('aria-current','page');
@@ -68,21 +103,52 @@ function render(){
  });
  if(view==='clf') return renderClf();
  if(view==='desk')app.innerHTML=dashboard(i,j);
- if(view==='path')app.innerHTML='<h1>My Path</h1><p class="sub">Build on Windows support experience, then apply it to infrastructure and cloud.</p><section class="card"><h2>My Lessons</h2>'+groupedLessons()+'</section><section class="card"><h2>Goals</h2><p>My goal is to move beyond IT support, grow my technical skills, and build a career in engineering.</p></section>';
+ if(view==='path')app.innerHTML='<h1>My Path</h1><p class="sub">Build on Windows support experience, then apply it to infrastructure and cloud.</p><section class="card"><h2>My Lessons</h2>'+lessonForm()+groupedLessons()+'</section><section class="card"><h2>Goals</h2><p>My goal is to move beyond IT support, grow my technical skills, and build a career in engineering.</p></section>';
  if(view==='lesson')app.innerHTML=(i===2?'<button data-view="clf">Back to AWS exam prep</button>':'<button data-view="path">Back to My Path</button>')+'<h1>'+u.title+'</h1><p class="sub">'+u.track+' · Section '+(j+1)+' of '+u.steps.length+'</p><section class="card"><h2>'+step[0]+'</h2><pre>'+esc(step[1])+'</pre><p>'+step[2]+'</p><h3>'+step[3]+'</h3>'+step[4].map((a,k)=>btn(a,'answer-'+k,'choice')).join('')+'<div aria-live="polite" class="feedback">'+(feedback||(done?'Check completed. '+step[6]:''))+'</div><div class="actions">'+(j?btn('Previous section','back'):'')+(done?btn(j===u.steps.length-1?'Reflect in journal':'Next section','next','primary'):'')+(i===2?'<button data-view="clf">Pause lesson</button>':'<button data-view="path">Pause lesson</button>')+'</div></section><section class="card"><h3>Study with AI</h3><p>Copy a prompt with this section and your progress to discuss it with your AI study partner.</p>'+btn('Copy study prompt','mentor')+'<div id="prompt"></div></section>';
- if(view==='journal')app.innerHTML='<h1>Study Journal</h1><p class="sub">Record what you observed, what you tried, and what you want to check next.</p><section class="card"><label for="note"><strong>New entry</strong></label><p class="meta">Current lesson · '+u.title+'</p><textarea id="note" placeholder="What clicked for you in this lesson?">'+esc(s.draft)+'</textarea><div class="actions">'+btn('Save entry','save-note','primary')+'</div></section><section class="card"><div class="row"><h2>Journal entries</h2>'+(s.entries.length?btn('Export Markdown','export'):'')+'</div>'+(s.entries.length?s.entries.slice().reverse().map(e=>'<article class="entry"><small>'+esc(e.date)+' · '+esc(e.lesson)+'</small>'+esc(e.text)+'</article>').join(''):'<p>Your saved reflections will appear here.</p>')+'</section>';
+ if(view==='custom'){
+   const item=currentCustom();
+   app.innerHTML=`<button data-view="path">Back to My Path</button><p class="tag">${esc(item.track)}</p><h1>${esc(item.title)}</h1><section class="card"><label>Lesson status ${statusSelect(item.id,item.title)}</label>${item.notes?`<p class="lesson-notes">${esc(item.notes)}</p>`:''}<button data-view="journal">Reflect in journal</button></section>`;
+ }
+ if(view==='journal')app.innerHTML='<h1>Study Journal</h1><p class="sub">Record what you observed, what you tried, and what you want to check next.</p><section class="card"><label for="note"><strong>New entry</strong></label><p class="meta">Current lesson · '+esc(currentCustom()?.title ?? u.title)+'</p><textarea id="note" placeholder="What clicked for you in this lesson?">'+esc(s.draft)+'</textarea><div class="actions">'+btn('Save entry','save-note','primary')+'</div></section><section class="card"><div class="row"><h2>Journal entries</h2>'+(s.entries.length?btn('Export Markdown','export'):'')+'</div>'+(s.entries.length?s.entries.slice().reverse().map(e=>'<article class="entry"><small>'+esc(e.date)+' · '+esc(e.lesson)+'</small>'+esc(e.text)+'</article>').join(''):'<p>Your saved reflections will appear here.</p>')+'</section>';
 }
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='add-lesson') return;
+ e.preventDefault();
+ const form=e.target;
+ for(const name of ['title','track']){
+   const field=form.elements.namedItem(name);
+   if(!field.value.trim()){field.value='';field.reportValidity();return}
+ }
+ const title=form.elements.title.value.trim(), topic=form.elements.track.value.trim();
+ const tracks=['PowerShell','AWS',...s.customLessons.map(item=>item.track)];
+ const track=tracks.find(value=>value.toLowerCase()===topic.toLowerCase()) ?? topic;
+ const id=crypto.randomUUID();
+ s.customLessons.push({id,title,track,notes:form.elements.notes.value.trim()});
+ save();render();
+ app.querySelector(`[data-status="${id}"]`).focus();
+ statusBox.textContent='Lesson added.';
+});
+document.addEventListener('change',e=>{
+ const id=e.target.dataset.status;
+ if(!id || !statusNames.includes(e.target.value)) return;
+ s.lessonStatus[id]=e.target.value;
+ save();
+ statusBox.textContent='Lesson status saved.';
+});
 document.addEventListener('input',e=>{if(e.target.id==='note'){s.draft=e.target.value;save()}});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;if(b.dataset.view)return go(b.dataset.view);
+ if(b.type==='submit' && b.form) return;
  if(b.dataset.clf) return handleClf(b.dataset.clf);
  const action=b.dataset.action,[verb,n]=action.split('-'),i=s.unit,j=s.positions[i]||0,u=units[i],step=u.steps[j];
- if(verb==='open'){s.unit=Number(n);save();return go('lesson')}
+ if(verb==='custom'){s.focus=action.slice(7);startLesson(s.focus);save();return go('custom')}
+ if(verb==='open'){s.unit=Number(n);startLesson(units[s.unit].course?'aws':'unit-'+n);save();return go('lesson')}
  if(['desk','journal'].includes(action))return go(action);
  if(verb==='answer'){const right=Number(n)===step[5];if(right)s.passed[i+'-'+j]=true;feedback=(right?'Correct. ':'Try again. ')+step[6];save();return render()}
  if(action==='back'||action==='next'){if(action==='next'&&j===u.steps.length-1)return go('journal');s.positions[i]=j+(action==='next'?1:-1);save();return go('lesson')}
- if(action==='save-note'){if(!s.draft.trim()){statusBox.textContent='Write a reflection before saving.';return} s.entries.push({date:new Date().toLocaleDateString(),lesson:u.title,text:s.draft.trim()});s.draft='';save();render();statusBox.textContent='Journal entry saved.'}
+ if(action==='save-note'){if(!s.draft.trim()){statusBox.textContent='Write a reflection before saving.';return} s.entries.push({date:new Date().toLocaleDateString(),lesson:currentCustom()?.title ?? u.title,text:s.draft.trim()});s.draft='';save();render();statusBox.textContent='Journal entry saved.'}
  if(action==='export'){const md='# Study Journal\n\n'+s.entries.map(e=>'## '+e.date+' — '+e.lesson+'\n\n'+e.text).join('\n\n');const url=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));const a=document.createElement('a');a.href=url;a.download='study-journal.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
  if(action==='mentor'){const prompt='I am building infrastructure skills from Windows support experience. Study one section with me at my pace. My lesson is '+u.title+' and my current section is '+step[0]+'. Example: '+step[1]+'. My knowledge check: '+step[3]+'. I have completed '+progress(i)+' of '+u.steps.length+' checks in this lesson. Ask me to explain my reasoning and wait for my answer.';try{await navigator.clipboard.writeText(prompt);statusBox.textContent='Study prompt copied.'}catch{document.querySelector('#prompt').innerHTML='<pre>'+esc(prompt)+'</pre>'}}
 });
+if(view==='clf'){startLesson('aws');save()}
 render();
