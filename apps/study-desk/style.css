@@ -37,3 +37,10 @@ select[data-status] {appearance:none;background:white url("data:image/svg+xml,%3
 .lesson-row {flex-wrap:wrap}
 .lesson-row strong {flex:1 1 12rem;overflow-wrap:anywhere}
 .lesson-notes {white-space:pre-wrap;overflow-wrap:anywhere}
+
+[data-state="Not started yet"] {--status-bg:#fde9e7;--status-ink:#90271e}
+[data-state="In progress"] {--status-bg:#ffedaa;--status-ink:#654900}
+[data-state="Completed"] {--status-bg:#dcf3e4;--status-ink:#155935}
+.lesson-status, select[data-status] {background-color:var(--status-bg);color:var(--status-ink)}
+.lesson-status {display:inline-block;padding:.3rem .75rem;border-radius:999px;font-size:.9rem;font-weight:650}
+.lesson-status-field {display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin:.7rem 0;font-weight:600}
