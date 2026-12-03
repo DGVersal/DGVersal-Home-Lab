@@ -3,10 +3,10 @@ const units = [
     ["Choose the starting folder","$scanRoot = $env:LOCALAPPDATA","Windows supplies the local AppData path for the current account. The equals sign stores that path in a variable.","What changes when Jordan runs this on another account?",["The variable name","The folder path"],1,"The variable name is part of the script. Windows supplies the account-specific path."],
     ["Search beneath AppData","Get-ChildItem -LiteralPath $scanRoot -Filter '*.ost' -File -Recurse","The filter matches OST filenames. -File returns files, and -Recurse follows the directory tree.","An OST is three folders deep. Which parameter reaches it?",["-Recurse","-File"],0,"-File controls what appears in the results. -Recurse controls how far the search travels."],
     ["Interpret the report","FullPath: C:\\Mail\\work.ost\nFolder:   C:\\Mail","Three OST files in one folder produce three entries. Each has its own full path. WinDirStat can scan their shared folder.","Which value would you pass to WinDirStat?",["FullPath","Folder"],1,"Folder selects the directory so you can compare the OST with neighboring files."]]},
-  {track:"Home lab",title:"Investigate a low-space report",steps:[
+  {track:"PowerShell",title:"Investigate a low-space report",steps:[
     ["Establish a baseline","Get-PSDrive -Name C","Scenario: a user reports a slow PC. The C drive shows 190 GB used and 10 GB free. Record the measurement before investigating the cause.","What does this measurement establish?",["The drive has limited free space","Outlook caused the slowdown"],0,"A capacity reading describes available space. You still need evidence about which files occupy it."],
     ["Decide what to inspect","C:\\Mail\\archive.ost   18 GiB","A folder scan shows an 18 GiB file. You want to explain its role before recommending cleanup.","What would you check next?",["Whether the filename sounds old","Whether an Outlook profile uses it"],1,"A profile check helps establish use. A filename or size alone cannot do that."]]},
-  {track:"AWS Cloud Practitioner",title:"Understand shared responsibility",steps:[
+  {course:"CLF-C02",track:"AWS Cloud Practitioner",title:"Understand shared responsibility",steps:[
     ["Who manages the guest OS?","Scenario: a Windows Server virtual machine on Amazon EC2.","AWS operates the underlying physical infrastructure. For a self-managed EC2 instance, the customer maintains the operating system inside the virtual machine.","Who schedules guest OS patches in this scenario?",["The customer","The datacenter operator"],0,"The customer administers the guest OS on a self-managed EC2 instance."],
     ["Apply the boundary","Scenario: a failed physical disk in an AWS datacenter.","Think about who can physically service the hardware that hosts your instance.","Who replaces the physical disk?",["The EC2 customer","AWS"],1,"AWS operates the physical infrastructure."]]}
 ];
@@ -19,7 +19,21 @@ function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{statusBox.
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(label,action,cls='')=>'<button class="'+cls+'" data-action="'+action+'">'+label+'</button>';
 const progress=i=>units[i].steps.filter((_,j)=>s.passed[i+'-'+j]).length;
-const unitRows=()=>units.slice(0,2).map((u,i)=>'<div class="row"><div><small>'+u.track+'</small><strong>'+u.title+'</strong></div>'+btn(progress(i)===u.steps.length?'Review':progress(i)?'Resume':'Study','open-'+i)+'</div>').join('');
+function standaloneLessons(){
+ return Array.from(units.entries()).filter(([,lesson])=>!lesson.course);
+}
+function groupedLessons(){
+ const groups=new Map();
+ for(const [index,lesson] of standaloneLessons()){
+   if(!groups.has(lesson.track)) groups.set(lesson.track,[]);
+   const count=progress(index);
+   const action=count===lesson.steps.length?'Review':count?'Resume':'Study';
+   groups.get(lesson.track).push(`<div class="row"><strong>${esc(lesson.title)}</strong>${btn(action,'open-'+index)}</div>`);
+ }
+ return Array.from(groups,([type,rows])=>
+   `<section class="lesson-group"><h3>${esc(type)}</h3>${rows.join('')}</section>`
+ ).join('');
+}
 function dashboard(i,j){
  const unit=units[i];
  const entries=s.entries.length;
@@ -27,7 +41,7 @@ function dashboard(i,j){
  const sections=course.reduce((n,c)=>n+c.sections.length,0);
  const studied=course.reduce((n,_,k)=>n+readCount(k),0);
  const quizzes=course.filter((_,k)=>state.scores[k]).length;
- const labRows=units.slice(0,2).map((u,k)=>`
+ const labRows=standaloneLessons().map(([k,u])=>`
    <div class="lab-row"><div><strong>${esc(u.title)}</strong><small>${esc(u.track)} · ${progress(k)}/${u.steps.length} checks</small></div>${btn(progress(k)?'Review':'Study','open-'+k)}</div>`).join('');
  const awsFocus=s.focus==='aws';
  const quiz=state.attempts[state.quiz];
@@ -51,7 +65,7 @@ function render(){
  });
  if(view==='clf') return renderClf();
  if(view==='desk')app.innerHTML=dashboard(i,j);
- if(view==='path')app.innerHTML='<h1>My Path</h1><p class="sub">Build on Windows support experience, then apply it to infrastructure and cloud.</p><section class="card"><h2>Home lab lessons</h2>'+unitRows()+'</section><section class="card"><h2>AWS exam prep</h2><p>Cloud Practitioner · CLF-C02</p><p>Study guide, chapter quizzes, additional services and final practice quiz.</p><button data-view="clf">Open course</button>'+'</section><section class="card"><h2>Career direction</h2><p>AZ-900 earned · AWS Cloud Practitioner in progress</p><p>Automation sequence: PowerShell, then Python for practical tools, then Terraform for provisioning infrastructure.</p></section>';
+ if(view==='path')app.innerHTML='<h1>My Path</h1><p class="sub">Build on Windows support experience, then apply it to infrastructure and cloud.</p><section class="card"><h2>My Lessons</h2>'+groupedLessons()+'</section><section class="card"><h2>AWS exam prep</h2><p>Cloud Practitioner · CLF-C02</p><p>Study guide, chapter quizzes, additional services and final practice quiz.</p><button data-view="clf">Open course</button>'+'</section><section class="card"><h2>Career direction</h2><p>AZ-900 earned · AWS Cloud Practitioner in progress</p><p>Automation sequence: PowerShell, then Python for practical tools, then Terraform for provisioning infrastructure.</p></section>';
  if(view==='lesson')app.innerHTML=(i===2?'<button data-view="clf">Back to AWS exam prep</button>':'<button data-view="path">Back to My Path</button>')+'<h1>'+u.title+'</h1><p class="sub">'+u.track+' · Section '+(j+1)+' of '+u.steps.length+'</p><section class="card"><h2>'+step[0]+'</h2><pre>'+esc(step[1])+'</pre><p>'+step[2]+'</p><h3>'+step[3]+'</h3>'+step[4].map((a,k)=>btn(a,'answer-'+k,'choice')).join('')+'<div aria-live="polite" class="feedback">'+(feedback||(done?'Check completed. '+step[6]:''))+'</div><div class="actions">'+(j?btn('Previous section','back'):'')+(done?btn(j===u.steps.length-1?'Reflect in journal':'Next section','next','primary'):'')+(i===2?'<button data-view="clf">Pause lesson</button>':'<button data-view="path">Pause lesson</button>')+'</div></section><section class="card"><h3>Study with AI</h3><p>Copy a prompt with this section and your progress to discuss it with your AI study partner.</p>'+btn('Copy study prompt','mentor')+'<div id="prompt"></div></section>';
  if(view==='journal')app.innerHTML='<h1>Study Journal</h1><p class="sub">Record what you observed, what you tried, and what you want to check next.</p><section class="card"><label for="note"><strong>New entry</strong></label><p class="meta">Current lesson · '+u.title+'</p><textarea id="note" placeholder="What clicked for you in this lesson?">'+esc(s.draft)+'</textarea><div class="actions">'+btn('Save entry','save-note','primary')+'</div></section><section class="card"><div class="row"><h2>Journal entries</h2>'+(s.entries.length?btn('Export Markdown','export'):'')+'</div>'+(s.entries.length?s.entries.slice().reverse().map(e=>'<article class="entry"><small>'+esc(e.date)+' · '+esc(e.lesson)+'</small>'+esc(e.text)+'</article>').join(''):'<p>Your saved reflections will appear here.</p>')+'</section>';
 }
