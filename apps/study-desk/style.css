@@ -63,3 +63,5 @@ aside .profile {margin-top:auto;border-radius:0;background:transparent;color:whi
 
 .embedded-course aside,.embedded-course main>header {display:none}
 .embedded-course main {margin:0;padding:0 12px 24px}
+
+.dashboard-additions a{display:inline-block;margin-top:12px;color:var(--blue);font-weight:650}
