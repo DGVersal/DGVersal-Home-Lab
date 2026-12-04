@@ -44,7 +44,7 @@ function career(tab){
  let body;
  if(tab==='roles'){
  const [title,desc,...skills]=roles[data.role];
- body='<section class="hero"><div><small>CAREER GOAL</small><h2>From IT support to engineering</h2><p>Build on troubleshooting experience and explore the work behind each role.</p></div>'+link('Explore postings','career/market')+'</section>'+grid(card('Roles to explore','<div class="actions">'+Object.keys(roles).map(r=>`<button data-role="${r}" aria-pressed="${r===data.role}">${r}</button>`).join('')+'</div>'),card(title,'<p>'+desc+'</p>'+chips(skills)));
+ body='<section class="hero"><div><small>CAREER GOAL</small><h2>Building a path to Systems Engineering</h2><p>Build on troubleshooting experience and explore the work behind each role.</p></div>'+link('Explore postings','career/market')+'</section>'+grid(card('Roles to explore','<div class="actions">'+Object.keys(roles).map(r=>`<button data-role="${r}" aria-pressed="${r===data.role}">${r}</button>`).join('')+'</div>'),card(title,'<p>'+desc+'</p>'+chips(skills)));
  }else if(tab==='market'){
  body=card('Posting snapshot','<p class="note">Three fictional US postings illustrate base pay in USD per year. Figures are sample data.</p><label>Work arrangement<select id="work-filter"><option>All</option><option>Remote</option><option>Hybrid</option></select></label><div id="postings"></div>');
  }else if(tab==='posting'){
