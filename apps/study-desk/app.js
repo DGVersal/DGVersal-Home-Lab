@@ -15,6 +15,8 @@ const key='dgversal-study-v1';
 let s={unit:0,positions:{},passed:{},entries:[],draft:'',customLessons:[],lessonStatus:{},openingPage:'desk',pdfZoom:100};
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved && Array.isArray(saved.entries)) Object.assign(s,saved)}catch{}
 let view=({'#aws':'clf','#learning-path':'path'})[window.location?.hash]||s.openingPage,feedback='';
+const embeddedCourse=window.parent!==window && new URLSearchParams(location.search).get('workspace')==='course';
+document.documentElement.classList.toggle('embedded-course',embeddedCourse);
 const profileButton=document.querySelector('#profile-options');
 const workspaceNav=document.querySelector('#workspace-nav');
 const settingsNav=document.querySelector('#settings-nav');
@@ -215,7 +217,8 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='note'){s.draft=e.target.value;save()}});
 document.addEventListener('click',async e=>{
- const b=e.target.closest('button');if(!b)return;if(b.dataset.view){showSidebar('workspace');return go(b.dataset.view)}
+ const b=e.target.closest('button');if(!b)return;if(embeddedCourse && b.dataset.view==='path'){window.parent.location.hash='path/lessons';return}
+ if(b.dataset.view){showSidebar('workspace');return go(b.dataset.view)}
  if(b.type==='submit' && b.form) return;
  if(b.dataset.clf) return handleClf(b.dataset.clf);
  if(!b.dataset.action)return;

@@ -60,3 +60,6 @@ aside .profile {margin-top:auto;border-radius:0;background:transparent;color:whi
 
 .feedback.quiz-correct {border-left-color:#22804a}
 .feedback.quiz-incorrect {border-left-color:#b33232}
+
+.embedded-course aside,.embedded-course main>header {display:none}
+.embedded-course main {margin:0;padding:0 12px 24px}
